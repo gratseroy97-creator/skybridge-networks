@@ -685,4 +685,50 @@ private fun getCellularSignal(): String {
     }
 }
 
+private fun getCellInformation(): String {
+    if (!hasLocationPermission()) {
+        return "Location permission required"
+    }
+
+    return try {
+        val cells = telephonyManager.allCellInfo
+
+        if (cells.isNullOrEmpty()) {
+            "No cell information available"
+        } else {
+            cells.mapNotNull { cell ->
+                when (cell) {
+                    is CellInfoLte -> {
+                        val id = cell.cellIdentity.ci
+                        val tac = cell.cellIdentity.tac
+                        "LTE Cell ID: $id | TAC: $tac"
+                    }
+
+                    is CellInfoWcdma -> {
+                        val id = cell.cellIdentity.cid
+                        val lac = cell.cellIdentity.lac
+                        "WCDMA Cell ID: $id | LAC: $lac"
+                    }
+
+                    is CellInfoGsm -> {
+                        val id = cell.cellIdentity.cid
+                        val lac = cell.cellIdentity.lac
+                        "GSM Cell ID: $id | LAC: $lac"
+                    }
+
+                    is CellInfoCdma -> {
+                        "CDMA Network ID: ${cell.cellIdentity.networkId}"
+                    }
+
+                    else -> null
+                }
+            }.joinToString("\n").ifBlank {
+                "Cell identifiers unavailable"
+            }
+        }
+    } catch (e: Exception) {
+        "Cell information unavailable"
+    }
+}
+
 }
