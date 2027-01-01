@@ -49,7 +49,8 @@ class MainActivity : Activity() {
     private lateinit var historyText: TextView
     private lateinit var targetSpeedInput: EditText
     private lateinit var performanceText: TextView
-
+    private lateinit var radioText: TextView
+    private lateinit var telephonyManager: TelephonyManager
     private val permissionCode = 101
 
     private val wifiReceiver = object : BroadcastReceiver() {
