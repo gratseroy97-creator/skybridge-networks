@@ -133,7 +133,15 @@ class MainActivity : Activity() {
         }
 
         addText("NEARBY WI-FI NETWORKS", 17f, blue)
-
+radioText = addText(
+    "SKYBRIDGE RADIO INTELLIGENCE\n\n" +
+    "Network Type: Checking...\n" +
+    "Signal Strength: Checking...\n" +
+    "Cell Information: Checking...\n" +
+    "Carrier Aggregation: Checking...",
+    14f,
+    white
+)
         setContentView(root)
 
         val preferences = getSharedPreferences(
