@@ -142,6 +142,9 @@ radioText = addText(
     14f,
     white
 )
+        telephonyManager = getSystemService(
+    Context.TELEPHONY_SERVICE
+) as TelephonyManager
         setContentView(root)
 
         val preferences = getSharedPreferences(
