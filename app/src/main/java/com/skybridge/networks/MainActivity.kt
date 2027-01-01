@@ -238,6 +238,7 @@ radioText = addText(
             statusText.text = "INTERNET NOT VERIFIED"
             resultsText.text = "No validated internet connection detected."
             return
+        updateRadioDiagnostics()
         }
 
         when {
@@ -759,6 +760,46 @@ private fun getCarrierAggregationStatus(): String {
     } catch (e: Exception) {
         "Carrier Aggregation information unavailable"
     }
+}
+
+private fun updateRadioDiagnostics() {
+    val networkType = try {
+        getRadioNetworkType()
+    } catch (e: SecurityException) {
+        "Permission required"
+    }
+
+    val signal = getCellularSignal()
+    val cell = getCellInformation()
+    val aggregation = getCarrierAggregationStatus()
+
+    radioText.text =
+        "SKYBRIDGE RADIO INTELLIGENCE\n\n" +
+        "Network Generation: $networkType\n\n" +
+        "Signal Strength:\n$signal\n\n" +
+        "Cell Information:\n$cell\n\n" +
+        "Carrier Aggregation:\n$aggregation\n\n" +
+        "6G: Future technology - not currently detectable"
+}
+
+private fun updateRadioDiagnostics() {
+    val networkType = try {
+        getRadioNetworkType()
+    } catch (e: SecurityException) {
+        "Permission required"
+    }
+
+    val signal = getCellularSignal()
+    val cell = getCellInformation()
+    val aggregation = getCarrierAggregationStatus()
+
+    radioText.text =
+        "SKYBRIDGE RADIO INTELLIGENCE\n\n" +
+        "Network Generation: $networkType\n\n" +
+        "Signal Strength:\n$signal\n\n" +
+        "Cell Information:\n$cell\n\n" +
+        "Carrier Aggregation:\n$aggregation\n\n" +
+        "6G: Future technology - not currently detectable"
 }
 
 }
