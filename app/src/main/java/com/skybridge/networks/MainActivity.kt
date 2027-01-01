@@ -647,4 +647,42 @@ private fun getRadioNetworkType(): String {
     }
 }
 
+private fun getCellularSignal(): String {
+    if (!hasLocationPermission()) {
+        return "Location permission required"
+    }
+
+    return try {
+        val cells = telephonyManager.allCellInfo
+
+        if (cells.isNullOrEmpty()) {
+            "Signal information unavailable"
+        } else {
+            val signals = cells.mapNotNull { cell ->
+                when (cell) {
+                    is CellInfoLte ->
+                        "LTE: ${cell.cellSignalStrength.dbm} dBm"
+
+                    is CellInfoWcdma ->
+                        "3G: ${cell.cellSignalStrength.dbm} dBm"
+
+                    is CellInfoGsm ->
+                        "GSM: ${cell.cellSignalStrength.dbm} dBm"
+
+                    is CellInfoCdma ->
+                        "CDMA: ${cell.cellSignalStrength.dbm} dBm"
+
+                    else -> null
+                }
+            }
+
+            signals.firstOrNull() ?: "Signal information unavailable"
+        }
+    } catch (e: SecurityException) {
+        "Permission required"
+    } catch (e: Exception) {
+        "Signal information unavailable"
+    }
+}
+
 }
