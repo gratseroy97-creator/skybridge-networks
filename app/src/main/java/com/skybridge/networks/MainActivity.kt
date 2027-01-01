@@ -731,4 +731,34 @@ private fun getCellInformation(): String {
     }
 }
 
+private fun getCarrierAggregationStatus(): String {
+    if (!hasLocationPermission()) {
+        return "Permission required"
+    }
+
+    return try {
+        val cells = telephonyManager.allCellInfo
+
+        val lteCells = cells?.filterIsInstance<CellInfoLte>()
+            ?: emptyList()
+
+        when {
+            lteCells.isEmpty() ->
+                "LTE carrier information unavailable"
+
+            lteCells.any { it.isRegistered } &&
+                lteCells.size > 1 ->
+                "Multiple LTE cells reported; CA not confirmed"
+
+            lteCells.any { it.isRegistered } ->
+                "LTE detected; CA status not exposed"
+
+            else ->
+                "Carrier Aggregation status unavailable"
+        }
+    } catch (e: Exception) {
+        "Carrier Aggregation information unavailable"
+    }
+}
+
 }
