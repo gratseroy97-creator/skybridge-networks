@@ -20,27 +20,24 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.telephony.TelephonyManager
+import android.telephony.CellInfoLte
+import android.telephony.CellInfoWcdma
+import android.telephony.CellInfoGsm
+import android.telephony.CellInfoCdma
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
-import android.telephony.TelephonyManager
-import android.telephony.PhoneStateListener
-import android.telephony.SignalStrength
-import android.telephony.CellInfo
-import android.telephony.CellInfoLte
-import android.telephony.CellInfoWcdma
-import android.telephony.CellInfoGsm
-import android.telephony.CellInfoCdma
-import android.telephony.CellIdentityLte
-import android.location.Location
 
 class MainActivity : Activity() {
 
     private lateinit var wifiManager: WifiManager
     private lateinit var connectivityManager: ConnectivityManager
+    private lateinit var telephonyManager: TelephonyManager
+
     private lateinit var statusText: TextView
     private lateinit var resultsText: TextView
     private lateinit var scanButton: Button
@@ -50,7 +47,7 @@ class MainActivity : Activity() {
     private lateinit var targetSpeedInput: EditText
     private lateinit var performanceText: TextView
     private lateinit var radioText: TextView
-    private lateinit var telephonyManager: TelephonyManager
+
     private val permissionCode = 101
 
     private val wifiReceiver = object : BroadcastReceiver() {
@@ -133,19 +130,22 @@ class MainActivity : Activity() {
         }
 
         addText("NEARBY WI-FI NETWORKS", 17f, blue)
-radioText = addText(
-    "SKYBRIDGE RADIO INTELLIGENCE\n\n" +
-    "Network Type: Checking...\n" +
-    "Signal Strength: Checking...\n" +
-    "Cell Information: Checking...\n" +
-    "Carrier Aggregation: Checking...",
-    14f,
-    white
-)
-        telephonyManager = getSystemService(
-    Context.TELEPHONY_SERVICE
-) as TelephonyManager
+
+        radioText = addText(
+            "SKYBRIDGE RADIO INTELLIGENCE\n\n" +
+                "Network Type: Checking...\n" +
+                "Signal Strength: Checking...\n" +
+                "Cell Information: Checking...\n" +
+                "Carrier Aggregation: Checking...",
+            14f,
+            white
+        )
+
         setContentView(root)
+
+        telephonyManager = getSystemService(
+            Context.TELEPHONY_SERVICE
+        ) as TelephonyManager
 
         val preferences = getSharedPreferences(
             "speed_history",
@@ -229,29 +229,41 @@ radioText = addText(
 
     private fun showConnectionStatus() {
         val network = connectivityManager.activeNetwork
-        val capabilities = connectivityManager.getNetworkCapabilities(network)
+        val capabilities =
+            connectivityManager.getNetworkCapabilities(network)
 
         if (network == null || capabilities == null ||
-            !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
-            !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
-
+            !capabilities.hasCapability(
+                NetworkCapabilities.NET_CAPABILITY_INTERNET
+            ) ||
+            !capabilities.hasCapability(
+                NetworkCapabilities.NET_CAPABILITY_VALIDATED
+            )
+        ) {
             statusText.text = "INTERNET NOT VERIFIED"
-            resultsText.text = "No validated internet connection detected."
+            resultsText.text =
+                "No validated internet connection detected."
+
+            updateRadioDiagnostics()
             return
-        updateRadioDiagnostics()
         }
 
         when {
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> {
+            capabilities.hasTransport(
+                NetworkCapabilities.TRANSPORT_CELLULAR
+            ) -> {
                 statusText.text = "MOBILE DATA CONNECTED"
                 resultsText.text =
                     "Provider profile: Smart (selected)\n" +
                     "Connection: Cellular\nInternet: Verified"
             }
 
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> {
+            capabilities.hasTransport(
+                NetworkCapabilities.TRANSPORT_WIFI
+            ) -> {
                 statusText.text = "WI-FI CONNECTED"
-                resultsText.text = "Connection: Wi-Fi\nInternet: Verified"
+                resultsText.text =
+                    "Connection: Wi-Fi\nInternet: Verified"
             }
 
             else -> {
@@ -259,6 +271,8 @@ radioText = addText(
                 resultsText.text = "Internet connection verified."
             }
         }
+
+        updateRadioDiagnostics()
     }
 
     private fun runSpeedTest() {
@@ -271,7 +285,6 @@ radioText = addText(
             var latencyMs: Long? = null
             val errors = mutableListOf<String>()
 
-            // HTTP response time
             try {
                 val connection = URL(
                     "https://www.gstatic.com/generate_204"
@@ -282,18 +295,21 @@ radioText = addText(
 
                 val start = System.nanoTime()
                 val responseCode = connection.responseCode
-                latencyMs = (System.nanoTime() - start) / 1_000_000
+
+                latencyMs =
+                    (System.nanoTime() - start) / 1_000_000
 
                 connection.disconnect()
 
                 if (responseCode !in 200..299) {
-                    errors.add("Latency server returned HTTP $responseCode")
+                    errors.add(
+                        "Latency server returned HTTP $responseCode"
+                    )
                 }
             } catch (e: Exception) {
                 errors.add("Latency test failed")
             }
 
-            // Download test: approximately 5 MB
             try {
                 val connection = URL(
                     "https://speed.cloudflare.com/__down?bytes=5000000"
@@ -329,7 +345,6 @@ radioText = addText(
                 errors.add("Download test failed")
             }
 
-            // Upload test: approximately 1 MB
             try {
                 val payload = ByteArray(1_000_000) {
                     (it % 251).toByte()
@@ -343,10 +358,12 @@ radioText = addText(
                 connection.doOutput = true
                 connection.connectTimeout = 15000
                 connection.readTimeout = 20000
+
                 connection.setRequestProperty(
                     "Content-Type",
                     "application/octet-stream"
                 )
+
                 connection.setFixedLengthStreamingMode(payload.size)
 
                 val start = System.nanoTime()
@@ -357,6 +374,7 @@ radioText = addText(
                 }
 
                 val responseCode = connection.responseCode
+
                 val elapsed =
                     (System.nanoTime() - start) / 1_000_000_000.0
 
@@ -366,7 +384,9 @@ radioText = addText(
                     uploadMbps =
                         payload.size * 8.0 / elapsed / 1_000_000.0
                 } else {
-                    errors.add("Upload server returned HTTP $responseCode")
+                    errors.add(
+                        "Upload server returned HTTP $responseCode"
+                    )
                 }
             } catch (e: Exception) {
                 errors.add("Upload test failed")
@@ -388,7 +408,12 @@ radioText = addText(
                     (latencyMs?.let { "$it ms" } ?: "Failed") +
                     "\n\nData used: approximately 6 MB"
 
-                saveSpeedTest(downloadMbps, uploadMbps, latencyMs)
+                saveSpeedTest(
+                    downloadMbps,
+                    uploadMbps,
+                    latencyMs
+                )
+
                 showSpeedHistory()
 
                 if (errors.isNotEmpty()) {
@@ -407,7 +432,10 @@ radioText = addText(
         upload: Double?,
         latency: Long?
     ) {
-        val prefs = getSharedPreferences("speed_history", MODE_PRIVATE)
+        val prefs = getSharedPreferences(
+            "speed_history",
+            MODE_PRIVATE
+        )
 
         val time = SimpleDateFormat(
             "MMM dd, HH:mm",
@@ -415,9 +443,12 @@ radioText = addText(
         ).format(Date())
 
         val record =
-            "$time | Down: ${download?.let { "%.2f".format(Locale.US, it) } ?: "Failed"} Mbps" +
-            " | Up: ${upload?.let { "%.2f".format(Locale.US, it) } ?: "Failed"} Mbps" +
-            " | Latency: ${latency?.let { "$it ms" } ?: "Failed"}"
+            "$time | Down: " +
+            "${download?.let { "%.2f".format(Locale.US, it) } ?: "Failed"} Mbps" +
+            " | Up: " +
+            "${upload?.let { "%.2f".format(Locale.US, it) } ?: "Failed"} Mbps" +
+            " | Latency: " +
+            "${latency?.let { "$it ms" } ?: "Failed"}"
 
         val oldHistory = prefs.getString("records", "") ?: ""
 
@@ -425,11 +456,17 @@ radioText = addText(
             oldHistory.lines().filter { it.isNotBlank() } + record
         ).takeLast(10).joinToString("\n")
 
-        prefs.edit().putString("records", updated).apply()
+        prefs.edit()
+            .putString("records", updated)
+            .apply()
     }
 
     private fun showSpeedHistory() {
-        val prefs = getSharedPreferences("speed_history", MODE_PRIVATE)
+        val prefs = getSharedPreferences(
+            "speed_history",
+            MODE_PRIVATE
+        )
+
         val history = prefs.getString("records", "") ?: ""
 
         historyText.text = if (history.isBlank()) {
@@ -442,13 +479,18 @@ radioText = addText(
     }
 
     private fun updatePerformanceSummary() {
-        val prefs = getSharedPreferences("speed_history", MODE_PRIVATE)
+        val prefs = getSharedPreferences(
+            "speed_history",
+            MODE_PRIVATE
+        )
+
         val history = prefs.getString("records", "") ?: ""
 
         val downloads = history.lines().mapNotNull { line ->
             Regex("""Down: ([0-9]+(?:[.,][0-9]+)?) Mbps""")
                 .find(line)
-                ?.groupValues?.get(1)
+                ?.groupValues
+                ?.get(1)
                 ?.replace(',', '.')
                 ?.toDoubleOrNull()
         }
@@ -456,7 +498,8 @@ radioText = addText(
         val uploads = history.lines().mapNotNull { line ->
             Regex("""Up: ([0-9]+(?:[.,][0-9]+)?) Mbps""")
                 .find(line)
-                ?.groupValues?.get(1)
+                ?.groupValues
+                ?.get(1)
                 ?.replace(',', '.')
                 ?.toDoubleOrNull()
         }
@@ -472,7 +515,10 @@ radioText = addText(
         summary.append(
             "Average Download: ${
                 if (downloads.isNotEmpty())
-                    "%.2f".format(Locale.US, downloads.average()) + " Mbps"
+                    "%.2f".format(
+                        Locale.US,
+                        downloads.average()
+                    ) + " Mbps"
                 else "No data"
             }\n"
         )
@@ -480,23 +526,35 @@ radioText = addText(
         summary.append(
             "Average Upload: ${
                 if (uploads.isNotEmpty())
-                    "%.2f".format(Locale.US, uploads.average()) + " Mbps"
+                    "%.2f".format(
+                        Locale.US,
+                        uploads.average()
+                    ) + " Mbps"
                 else "No data"
             }\n"
         )
 
         if (target != null && target > 0) {
             val threshold = target * 0.8
-            val belowCount = downloads.count { it < threshold }
+            val belowCount = downloads.count {
+                it < threshold
+            }
 
             summary.append(
-                "\nPlan Target: ${"%.2f".format(Locale.US, target)} Mbps\n"
+                "\nPlan Target: ${
+                    "%.2f".format(Locale.US, target)
+                } Mbps\n"
             )
+
             summary.append(
-                "80% Threshold: ${"%.2f".format(Locale.US, threshold)} Mbps\n"
+                "80% Threshold: ${
+                    "%.2f".format(Locale.US, threshold)
+                } Mbps\n"
             )
+
             summary.append(
-                "Tests below threshold: $belowCount of ${downloads.size}\n"
+                "Tests below threshold: " +
+                "$belowCount of ${downloads.size}\n"
             )
 
             if (belowCount >= 3) {
@@ -518,11 +576,13 @@ radioText = addText(
     }
 
     private fun startWifiScan() {
-        val locationManager =
-            getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val locationManager = getSystemService(
+            Context.LOCATION_SERVICE
+        ) as LocationManager
 
         if (Build.VERSION.SDK_INT >= 28 &&
-            !locationManager.isLocationEnabled) {
+            !locationManager.isLocationEnabled
+        ) {
             statusText.text = "LOCATION SERVICES REQUIRED"
             resultsText.text = "Enable Location and try again."
             return
@@ -530,7 +590,8 @@ radioText = addText(
 
         if (!wifiManager.isWifiEnabled) {
             statusText.text = "WI-FI IS TURNED OFF"
-            resultsText.text = "Turn on Wi-Fi to scan nearby networks."
+            resultsText.text =
+                "Turn on Wi-Fi to scan nearby networks."
             return
         }
 
@@ -540,7 +601,8 @@ radioText = addText(
 
             if (!wifiManager.startScan()) {
                 statusText.text = "SCAN NOT STARTED"
-                resultsText.text = "Android may be limiting Wi-Fi scans."
+                resultsText.text =
+                    "Android may be limiting Wi-Fi scans."
             }
         } catch (e: SecurityException) {
             statusText.text = "PERMISSION ERROR"
@@ -557,7 +619,8 @@ radioText = addText(
 
             if (networks.isEmpty()) {
                 statusText.text = "NO NETWORKS FOUND"
-                resultsText.text = "No Wi-Fi scan results available."
+                resultsText.text =
+                    "No Wi-Fi scan results available."
                 return
             }
 
@@ -569,11 +632,15 @@ radioText = addText(
 
                 output.append("NETWORK ${index + 1}\n")
                 output.append(
-                    "Name: ${network.SSID.ifBlank { "Hidden network" }}\n"
+                    "Name: ${
+                        network.SSID.ifBlank { "Hidden network" }
+                    }\n"
                 )
                 output.append("Signal: ${network.level} dBm\n")
                 output.append("Strength: $level%\n")
-                output.append("Frequency: ${network.frequency} MHz\n")
+                output.append(
+                    "Frequency: ${network.frequency} MHz\n"
+                )
                 output.append("-------------------------\n")
             }
 
@@ -584,6 +651,172 @@ radioText = addText(
             statusText.text = "SCAN PERMISSION ERROR"
             resultsText.text = "Check app permissions."
         }
+    }
+
+    private fun getRadioNetworkType(): String {
+        return when (telephonyManager.dataNetworkType) {
+            TelephonyManager.NETWORK_TYPE_GPRS,
+            TelephonyManager.NETWORK_TYPE_EDGE,
+            TelephonyManager.NETWORK_TYPE_CDMA,
+            TelephonyManager.NETWORK_TYPE_1xRTT,
+            TelephonyManager.NETWORK_TYPE_IDEN -> "2G"
+
+            TelephonyManager.NETWORK_TYPE_UMTS,
+            TelephonyManager.NETWORK_TYPE_EVDO_0,
+            TelephonyManager.NETWORK_TYPE_EVDO_A,
+            TelephonyManager.NETWORK_TYPE_EVDO_B,
+            TelephonyManager.NETWORK_TYPE_HSDPA,
+            TelephonyManager.NETWORK_TYPE_HSUPA,
+            TelephonyManager.NETWORK_TYPE_HSPA,
+            TelephonyManager.NETWORK_TYPE_EHRPD,
+            TelephonyManager.NETWORK_TYPE_HSPAP,
+            TelephonyManager.NETWORK_TYPE_TD_SCDMA -> "3G"
+
+            TelephonyManager.NETWORK_TYPE_LTE -> "4G LTE"
+
+            TelephonyManager.NETWORK_TYPE_NR -> "5G NR"
+
+            TelephonyManager.NETWORK_TYPE_GSM -> "2G GSM"
+
+            else -> "Unknown / Not reported"
+        }
+    }
+
+    private fun getCellularSignal(): String {
+        if (!hasLocationPermission()) {
+            return "Location permission required"
+        }
+
+        return try {
+            val cells = telephonyManager.allCellInfo
+
+            if (cells.isNullOrEmpty()) {
+                "Signal information unavailable"
+            } else {
+                val signals = cells.mapNotNull { cell ->
+                    when (cell) {
+                        is CellInfoLte ->
+                            "LTE: ${cell.cellSignalStrength.dbm} dBm"
+
+                        is CellInfoWcdma ->
+                            "3G: ${cell.cellSignalStrength.dbm} dBm"
+
+                        is CellInfoGsm ->
+                            "GSM: ${cell.cellSignalStrength.dbm} dBm"
+
+                        is CellInfoCdma ->
+                            "CDMA: ${cell.cellSignalStrength.dbm} dBm"
+
+                        else -> null
+                    }
+                }
+
+                signals.firstOrNull()
+                    ?: "Signal information unavailable"
+            }
+        } catch (e: SecurityException) {
+            "Permission required"
+        } catch (e: Exception) {
+            "Signal information unavailable"
+        }
+    }
+
+    private fun getCellInformation(): String {
+        if (!hasLocationPermission()) {
+            return "Location permission required"
+        }
+
+        return try {
+            val cells = telephonyManager.allCellInfo
+
+            if (cells.isNullOrEmpty()) {
+                "No cell information available"
+            } else {
+                cells.mapNotNull { cell ->
+                    when (cell) {
+                        is CellInfoLte -> {
+                            val id = cell.cellIdentity.ci
+                            val tac = cell.cellIdentity.tac
+                            "LTE Cell ID: $id | TAC: $tac"
+                        }
+
+                        is CellInfoWcdma -> {
+                            val id = cell.cellIdentity.cid
+                            val lac = cell.cellIdentity.lac
+                            "WCDMA Cell ID: $id | LAC: $lac"
+                        }
+
+                        is CellInfoGsm -> {
+                            val id = cell.cellIdentity.cid
+                            val lac = cell.cellIdentity.lac
+                            "GSM Cell ID: $id | LAC: $lac"
+                        }
+
+                        is CellInfoCdma -> {
+                            "CDMA Network ID: ${cell.cellIdentity.networkId}"
+                        }
+
+                        else -> null
+                    }
+                }.joinToString("\n").ifBlank {
+                    "Cell identifiers unavailable"
+                }
+            }
+        } catch (e: Exception) {
+            "Cell information unavailable"
+        }
+    }
+
+    private fun getCarrierAggregationStatus(): String {
+        if (!hasLocationPermission()) {
+            return "Permission required"
+        }
+
+        return try {
+            val cells = telephonyManager.allCellInfo
+
+            val lteCells = cells?.filterIsInstance<CellInfoLte>()
+                ?: emptyList()
+
+            when {
+                lteCells.isEmpty() ->
+                    "LTE carrier information unavailable"
+
+                lteCells.any { it.isRegistered } &&
+                    lteCells.size > 1 ->
+                    "Multiple LTE cells reported; CA not confirmed"
+
+                lteCells.any { it.isRegistered } ->
+                    "LTE detected; CA status not exposed"
+
+                else ->
+                    "Carrier Aggregation status unavailable"
+            }
+        } catch (e: Exception) {
+            "Carrier Aggregation information unavailable"
+        }
+    }
+
+    private fun updateRadioDiagnostics() {
+        val networkType = try {
+            getRadioNetworkType()
+        } catch (e: SecurityException) {
+            "Permission required"
+        } catch (e: Exception) {
+            "Network type unavailable"
+        }
+
+        val signal = getCellularSignal()
+        val cell = getCellInformation()
+        val aggregation = getCarrierAggregationStatus()
+
+        radioText.text =
+            "SKYBRIDGE RADIO INTELLIGENCE\n\n" +
+            "Network Generation: $networkType\n\n" +
+            "Signal Strength:\n$signal\n\n" +
+            "Cell Information:\n$cell\n\n" +
+            "Carrier Aggregation:\n$aggregation\n\n" +
+            "6G: Future technology - not currently detectable"
     }
 
     override fun onRequestPermissionsResult(
@@ -599,16 +832,21 @@ radioText = addText(
 
         if (requestCode == permissionCode &&
             grantResults.isNotEmpty() &&
-            grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            grantResults[0] == PackageManager.PERMISSION_GRANTED
+        ) {
             startWifiScan()
-        } else {
+            updateRadioDiagnostics()
+        } else if (requestCode == permissionCode) {
             statusText.text = "PERMISSION DENIED"
-            resultsText.text = "Location permission is required."
+            resultsText.text =
+                "Location permission is required."
+            updateRadioDiagnostics()
         }
     }
 
     override fun onResume() {
         super.onResume()
+
         if (::connectivityManager.isInitialized) {
             showConnectionStatus()
         }
@@ -616,190 +854,11 @@ radioText = addText(
 
     override fun onDestroy() {
         super.onDestroy()
-        unregisterReceiver(wifiReceiver)
-    }
 
-private fun getRadioNetworkType(): String {
-    return when (telephonyManager.dataNetworkType) {
-        TelephonyManager.NETWORK_TYPE_GPRS,
-        TelephonyManager.NETWORK_TYPE_EDGE,
-        TelephonyManager.NETWORK_TYPE_CDMA,
-        TelephonyManager.NETWORK_TYPE_1xRTT,
-        TelephonyManager.NETWORK_TYPE_IDEN -> "2G"
-
-        TelephonyManager.NETWORK_TYPE_UMTS,
-        TelephonyManager.NETWORK_TYPE_EVDO_0,
-        TelephonyManager.NETWORK_TYPE_EVDO_A,
-        TelephonyManager.NETWORK_TYPE_EVDO_B,
-        TelephonyManager.NETWORK_TYPE_HSDPA,
-        TelephonyManager.NETWORK_TYPE_HSUPA,
-        TelephonyManager.NETWORK_TYPE_HSPA,
-        TelephonyManager.NETWORK_TYPE_EHRPD,
-        TelephonyManager.NETWORK_TYPE_HSPAP,
-        TelephonyManager.NETWORK_TYPE_TD_SCDMA -> "3G"
-
-        TelephonyManager.NETWORK_TYPE_LTE -> "4G LTE"
-
-        TelephonyManager.NETWORK_TYPE_NR -> "5G NR"
-
-        TelephonyManager.NETWORK_TYPE_GSM -> "2G GSM"
-
-        else -> "Unknown / Not reported"
-    }
-}
-
-private fun getCellularSignal(): String {
-    if (!hasLocationPermission()) {
-        return "Location permission required"
-    }
-
-    return try {
-        val cells = telephonyManager.allCellInfo
-
-        if (cells.isNullOrEmpty()) {
-            "Signal information unavailable"
-        } else {
-            val signals = cells.mapNotNull { cell ->
-                when (cell) {
-                    is CellInfoLte ->
-                        "LTE: ${cell.cellSignalStrength.dbm} dBm"
-
-                    is CellInfoWcdma ->
-                        "3G: ${cell.cellSignalStrength.dbm} dBm"
-
-                    is CellInfoGsm ->
-                        "GSM: ${cell.cellSignalStrength.dbm} dBm"
-
-                    is CellInfoCdma ->
-                        "CDMA: ${cell.cellSignalStrength.dbm} dBm"
-
-                    else -> null
-                }
-            }
-
-            signals.firstOrNull() ?: "Signal information unavailable"
+        try {
+            unregisterReceiver(wifiReceiver)
+        } catch (e: Exception) {
+            // Receiver may already be unregistered.
         }
-    } catch (e: SecurityException) {
-        "Permission required"
-    } catch (e: Exception) {
-        "Signal information unavailable"
     }
-}
-
-private fun getCellInformation(): String {
-    if (!hasLocationPermission()) {
-        return "Location permission required"
-    }
-
-    return try {
-        val cells = telephonyManager.allCellInfo
-
-        if (cells.isNullOrEmpty()) {
-            "No cell information available"
-        } else {
-            cells.mapNotNull { cell ->
-                when (cell) {
-                    is CellInfoLte -> {
-                        val id = cell.cellIdentity.ci
-                        val tac = cell.cellIdentity.tac
-                        "LTE Cell ID: $id | TAC: $tac"
-                    }
-
-                    is CellInfoWcdma -> {
-                        val id = cell.cellIdentity.cid
-                        val lac = cell.cellIdentity.lac
-                        "WCDMA Cell ID: $id | LAC: $lac"
-                    }
-
-                    is CellInfoGsm -> {
-                        val id = cell.cellIdentity.cid
-                        val lac = cell.cellIdentity.lac
-                        "GSM Cell ID: $id | LAC: $lac"
-                    }
-
-                    is CellInfoCdma -> {
-                        "CDMA Network ID: ${cell.cellIdentity.networkId}"
-                    }
-
-                    else -> null
-                }
-            }.joinToString("\n").ifBlank {
-                "Cell identifiers unavailable"
-            }
-        }
-    } catch (e: Exception) {
-        "Cell information unavailable"
-    }
-}
-
-private fun getCarrierAggregationStatus(): String {
-    if (!hasLocationPermission()) {
-        return "Permission required"
-    }
-
-    return try {
-        val cells = telephonyManager.allCellInfo
-
-        val lteCells = cells?.filterIsInstance<CellInfoLte>()
-            ?: emptyList()
-
-        when {
-            lteCells.isEmpty() ->
-                "LTE carrier information unavailable"
-
-            lteCells.any { it.isRegistered } &&
-                lteCells.size > 1 ->
-                "Multiple LTE cells reported; CA not confirmed"
-
-            lteCells.any { it.isRegistered } ->
-                "LTE detected; CA status not exposed"
-
-            else ->
-                "Carrier Aggregation status unavailable"
-        }
-    } catch (e: Exception) {
-        "Carrier Aggregation information unavailable"
-    }
-}
-
-private fun updateRadioDiagnostics() {
-    val networkType = try {
-        getRadioNetworkType()
-    } catch (e: SecurityException) {
-        "Permission required"
-    }
-
-    val signal = getCellularSignal()
-    val cell = getCellInformation()
-    val aggregation = getCarrierAggregationStatus()
-
-    radioText.text =
-        "SKYBRIDGE RADIO INTELLIGENCE\n\n" +
-        "Network Generation: $networkType\n\n" +
-        "Signal Strength:\n$signal\n\n" +
-        "Cell Information:\n$cell\n\n" +
-        "Carrier Aggregation:\n$aggregation\n\n" +
-        "6G: Future technology - not currently detectable"
-}
-
-private fun updateRadioDiagnostics() {
-    val networkType = try {
-        getRadioNetworkType()
-    } catch (e: SecurityException) {
-        "Permission required"
-    }
-
-    val signal = getCellularSignal()
-    val cell = getCellInformation()
-    val aggregation = getCarrierAggregationStatus()
-
-    radioText.text =
-        "SKYBRIDGE RADIO INTELLIGENCE\n\n" +
-        "Network Generation: $networkType\n\n" +
-        "Signal Strength:\n$signal\n\n" +
-        "Cell Information:\n$cell\n\n" +
-        "Carrier Aggregation:\n$aggregation\n\n" +
-        "6G: Future technology - not currently detectable"
-}
-
 }
