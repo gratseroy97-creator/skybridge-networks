@@ -1,6 +1,6 @@
 
 package com.skybridge.networks
-
+import android.widget.ScrollView
 import android.Manifest
 import android.app.Activity
 import android.content.BroadcastReceiver
@@ -141,7 +141,12 @@ class MainActivity : Activity() {
             white
         )
 
-        setContentView(root)
+        val scrollView = ScrollView(this).apply {
+    isFillViewport = true
+    addView(root)
+}
+
+setContentView(scrollView)
 
         telephonyManager = getSystemService(
             Context.TELEPHONY_SERVICE
